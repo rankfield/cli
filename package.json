@@ -1,0 +1,31 @@
+{
+  "name": "rankfield",
+  "version": "1.0.0",
+  "description": "Official Rankfield CLI and agent skill for web, SEO and media intelligence",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "rankfield": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test .tests/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^14.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "~5.9.3"
+  }
+}
