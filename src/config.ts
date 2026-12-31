@@ -4,7 +4,7 @@ import { chmod, mkdir, readFile, lstat } from 'node:fs/promises';
 import { atomic } from './io.js';
 import { usage, record } from './errors.js';
 
-export const DEFAULT_BASE_URL = 'https://rankfield.dev';
+export const DEFAULT_BASE_URL = 'https://api.rankfield.dev';
 export const formats = ['auto', 'json', 'md', 'csv', 'jsonl', 'table', 'text'];
 export const defaults = {
   baseUrl: DEFAULT_BASE_URL,

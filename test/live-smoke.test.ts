@@ -15,7 +15,7 @@ if (process.env.RANKFIELD_LIVE_TEST === '1')
   for (const args of checks) {
     test('live ' + args.join(' '), async (t) => {
       const { code, out, err } = await run(await temp(t), args, {
-        RANKFIELD_BASE_URL: 'https://rankfield.dev',
+        RANKFIELD_BASE_URL: 'https://api.rankfield.dev',
       });
       assert.equal(code, 0, err);
       if (args.includes('--json')) {

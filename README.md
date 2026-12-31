@@ -37,7 +37,7 @@ rankfield config get maxRetries
 rankfield config reset
 ```
 
-Settings are shared across profiles. Reset removes preferences and preserves keys. Other settings are baseUrl, defaultFormat, timeout (0 in the default listing means automatic), quiet and noColor. The origin defaults to https://rankfield.dev. A trusted `--base-url` overrides RANKFIELD_BASE_URL and the saved setting. The selected origin receives the active key. HTTP is restricted to localhost and 127.0.0.1. Redirects and cross-origin polling are refused.
+Settings are shared across profiles. Reset removes preferences and preserves keys. Other settings are baseUrl, defaultFormat, timeout (0 in the default listing means automatic), quiet and noColor. The origin defaults to https://api.rankfield.dev. A trusted `--base-url` overrides RANKFIELD_BASE_URL and the saved setting. The selected origin receives the active key. HTTP is restricted to localhost and 127.0.0.1. Redirects and cross-origin polling are refused.
 
 ## Commands
 

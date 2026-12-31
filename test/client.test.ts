@@ -72,7 +72,7 @@ test('URLs cannot forward credentials or follow untrusted redirects', async (t) 
     '/v1?token=a',
     '/v1?other=ls_' + 'x'.repeat(43),
   ])
-    assert.throws(() => urlFor('https://rankfield.dev', path));
+    assert.throws(() => urlFor('https://api.rankfield.dev', path));
   const { run, calls } = await mock(t, () => ({
     status: 302,
     headers: { location: 'https://example.org/' },
