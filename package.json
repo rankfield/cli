@@ -2,6 +2,29 @@
   "name": "rankfield",
   "version": "1.0.0",
   "description": "Official Rankfield CLI and agent skill for web, SEO and media intelligence",
+  "homepage": "https://rankfield.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rankfield/cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rankfield/cli/issues"
+  },
+  "author": "Rankfield",
+  "keywords": [
+    "rankfield",
+    "cli",
+    "web-scraping",
+    "markdown",
+    "seo",
+    "backlinks",
+    "site-audit",
+    "brand",
+    "tech-stack",
+    "ai-agents",
+    "agent-skills",
+    "mcp"
+  ],
   "type": "module",
   "engines": {
     "node": ">=20"

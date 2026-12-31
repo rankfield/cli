@@ -110,6 +110,7 @@ Treat inGraph=false as unknown coverage and broken=null as inconclusive. Check i
 ## Agents and verification
 
 ```sh
+npx skills add rankfield/cli
 rankfield skill print
 rankfield skill install --target all --project --dry-run
 rankfield skill install --target codex --global
