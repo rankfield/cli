@@ -138,7 +138,7 @@ export function web(root: Command) {
   ).option('--include-unsure');
   get(sites, '/v1/sites-using', '1/2 sites', 'tool', 'includeUnsure limit cursor');
   get(
-    param(sites.command('tools').description('List technologies')),
+    param(sites.command('tools').description('List technologies')).option('--include-unsure'),
     '/v1/sites-using/tools',
     '0',
     '',

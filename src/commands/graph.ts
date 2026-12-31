@@ -68,7 +68,8 @@ export function graph(root: Command) {
       };
       const path = '/v1/' + parent.name() + (op === 'list' ? '' : '/' + (slug[op] ?? op));
       const cmd = param(parent.command(op + ' <target>').description('Get ' + parent.name() + ' ' + op));
-      if (op !== 'summary') pageOptions(cmd);
+      const paged = !inbound || !['summary', 'pages', 'history'].includes(op);
+      if (paged) pageOptions(cmd);
       if (op === 'list') cmd.option(inbound ? '--kind <kind>' : '--mode <mode>');
       if (op === 'broken') choice(cmd, 'http-code', ['3xx', '4xx']);
       if (op === 'gap') cmd.requiredOption('--competitors <domains>', 'Comma-separated domains');
@@ -78,7 +79,7 @@ export function graph(root: Command) {
         path,
         cost ?? '8 + 3/extra 100',
         'target',
-        'limit cursor kind mode competitors httpCode:http_code',
+        (paged ? 'limit cursor ' : '') + 'kind mode competitors httpCode:http_code',
       );
     }
   }

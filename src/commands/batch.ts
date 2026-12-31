@@ -27,12 +27,14 @@ export function target(key: string, value: string) {
 export function batch(parent: Command, base: string, key: string, cost: string, options = '') {
   const links = parent.name() === 'links',
     suggest = parent.name() === 'suggest',
-    scrape = parent.name() === 'scrape';
+    scrape = parent.name() === 'scrape',
+    tech = parent.name() === 'tech';
   const limit = links ? 600 : parent.name() === 'map' ? 1000 : 10000;
   const path = base + '/jobs';
+  const pendingTag = tech ? ' [rollout pending]' : '';
   const cmd = parent
     .command('batch ' + (suggest ? '<engine> ' : '') + '<inputs...>')
-    .description('Submit up to ' + limit + ' items from arguments, a file or stdin (-)')
+    .description('Submit up to ' + limit + ' items from arguments, a file or stdin (-)' + pendingTag)
     .option('--idempotency-key <key>', 'Replay a previous submission safely')
     .option('--wait', 'Wait and retrieve results')
     .option('--max-pages <n>', 'Maximum result pages', (s) =>

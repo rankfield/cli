@@ -54,9 +54,132 @@ const collections = [
 export function rows(data: unknown): unknown[] {
   if (Array.isArray(data)) return data;
   const d = record(data);
+  // Single-entity summary responses carry nested breakdown arrays (e.g. history); keep the summary object intact.
+  if ('site_strength' in d && 'referring_domains' in d && 'backlinks' in d) return [data];
+  if ('profile' in d && 'domain' in d && 'colors' in d) return [data];
+  if ('summary' in d && 'companies' in d && 'robotsTxt' in d) return [data];
   for (const k of collections) if (Array.isArray(d[k])) return d[k];
   const arrays = Object.values(d).filter(Array.isArray);
   return arrays.length === 1 ? arrays[0]! : [data];
+}
+function withNewline(s: string) {
+  return !s || s.endsWith('\n') ? s : s + '\n';
+}
+function humanSummary(data: Record<string, unknown>, kind: string, color: boolean): string | null {
+  const heading = (title: string) => (color ? '\x1b[1m' + title + '\x1b[0m' : title);
+  // Backlinks summary
+  if ('target' in data && 'site_strength' in data && 'backlinks' in data && 'referring_domains' in data) {
+    const attrs = record(data.referring_links_attributes);
+    const lines = [
+      `${heading(String(data.target))}  Site Strength ${data.site_strength ?? 'n/a'}  Backlinks ${data.backlinks}  Referring domains ${data.referring_domains} (dofollow ${data.referring_domains_dofollow ?? 0}, nofollow ${data.referring_domains_nofollow ?? 0})  Anchors ${data.anchors ?? 0}`,
+    ];
+    if (Object.keys(attrs).length) {
+      lines.push(
+        'Links: ' +
+          Object.entries(attrs)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(', '),
+      );
+    }
+    const topDomains = Array.isArray(data.top_referring_domains) ? data.top_referring_domains.slice(0, 5) : [];
+    if (topDomains.length) {
+      lines.push('', heading('Top referring domains'), table(topDomains, false, color).trimEnd());
+    }
+    const topAnchors = Array.isArray(data.top_anchors) ? data.top_anchors.slice(0, 5) : [];
+    if (topAnchors.length) {
+      lines.push('', heading('Top anchors'), table(topAnchors, false, color).trimEnd());
+    }
+    return lines.join('\n') + '\n';
+  }
+  // Tech stack
+  if (kind === 'tech' && Array.isArray(data.technologies)) {
+    const techs = (data.technologies as unknown[]).map((t) => {
+      const o = record(t);
+      return {
+        name: o.name ?? o.id ?? '',
+        categories: Array.isArray(o.categories) ? o.categories.join(', ') : '',
+        version: o.version ?? '',
+        sure: o.sure ?? '',
+        tiers: Array.isArray(o.tiers) ? o.tiers.join(', ') : '',
+      };
+    });
+    const header = `${heading(String(data.domain ?? ''))}  status=${data.liveHttpStatus ?? data.status ?? ''}  technologies=${techs.length}`;
+    return techs.length ? header + '\n\n' + table(techs, false, color) : header + '\n';
+  }
+  // Brand profile
+  if (kind === 'brand' && 'profile' in data) {
+    const p = record(data.profile);
+    const val = (k: string) => record(p[k]).value;
+    const palette = Array.isArray(p.palette)
+      ? (p.palette as unknown[])
+          .map((c) => {
+            const o = record(c);
+            return `${o.hex ?? ''}${o.role ? ` (${o.role})` : ''}`;
+          })
+          .join(', ')
+      : '';
+    const logos = Array.isArray(p.logos)
+      ? (p.logos as unknown[])
+          .slice(0, 4)
+          .map((l) => {
+            const o = record(l);
+            const u = typeof o.url === 'string' && o.url.startsWith('data:') ? '[inline SVG]' : String(o.url ?? 'none');
+            return `${o.type ?? 'logo'}: ${u}`;
+          })
+          .join(' | ')
+      : '';
+    const fonts = Array.isArray(data.fonts)
+      ? (data.fonts as unknown[])
+          .slice(0, 5)
+          .map((f) => String(record(f).family ?? ''))
+          .filter(Boolean)
+          .join(', ')
+      : '';
+    const social = Array.isArray(p.social)
+      ? (p.social as unknown[])
+          .slice(0, 6)
+          .map((s) => `${record(s).network ?? ''}: ${record(s).url ?? ''}`)
+          .join(', ')
+      : '';
+    const card: [string, unknown][] = [
+      ['domain', data.domain],
+      ['name', val('name') ?? record(data.name).value],
+      ['description', val('description') ?? record(data.description).value],
+      ['palette', palette],
+      ['logos', logos],
+      ['fonts', fonts],
+      ['email', val('email')],
+      ['phone', val('phone')],
+      ['social', social],
+    ];
+    return (
+      card
+        .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+        .map(([k, v]) => `${heading(k.padEnd(12))} ${clean(String(v)).replace(/[\n\t]/g, ' ')}`)
+        .join('\n') + '\n'
+    );
+  }
+  // Bot View
+  if (kind === 'bot-view' && 'summary' in data && Array.isArray(data.companies)) {
+    const s = record(data.summary);
+    const items: Record<string, unknown>[] = [];
+    for (const c of data.companies as unknown[]) {
+      const co = record(c);
+      for (const a of (Array.isArray(co.agents) ? co.agents : []) as unknown[]) {
+        const ag = record(a);
+        items.push({
+          company: co.company ?? '',
+          agent: ag.token ?? '',
+          purpose: ag.purpose ?? '',
+          allowed: ag.allowed ?? '',
+          rule: record(ag.page).rule ?? '',
+        });
+      }
+    }
+    const header = `${heading(String(data.url ?? ''))}  robots.txt=${s.robotsTxt ?? ''}  allowed=${s.allowed ?? 0}  blocked=${s.blocked ?? 0}`;
+    return items.length ? header + '\n\n' + table(items, false, color) : header + '\n';
+  }
+  return null;
 }
 function field(v: unknown) {
   return typeof v === 'string' ? v : (JSON.stringify(v) ?? '');
@@ -119,13 +242,14 @@ export function render(ctx: Context, pages: Reply[], kind = '') {
             ? 'table'
             : 'json'
       : ctx.format;
-  if (first.status === 202 && fmt !== 'table') return first.raw;
-  if (fmt === 'json') return pages.length === 1 ? first.raw : '[' + pages.map((p) => p.raw).join(',') + ']\n';
+  if (first.status === 202 && fmt !== 'table') return withNewline(first.raw);
+  if (fmt === 'json')
+    return pages.length === 1 ? withNewline(first.raw) : '[' + pages.map((p) => p.raw).join(',') + ']\n';
   if (fmt === 'md') {
     const md = record(data.content).markdown;
     if (typeof md !== 'string')
       throw new RankfieldError('No Markdown content in this response. Use --json for the full result.');
-    return md;
+    return withNewline(md);
   }
   const all = pages.flatMap((p) => rows(p.data));
   if (fmt === 'jsonl') return all.map((v) => JSON.stringify(v) + '\n').join('');
@@ -134,6 +258,10 @@ export function render(ctx: Context, pages: Reply[], kind = '') {
   if (kind === 'map' && fmt === 'text' && Array.isArray(data.urls))
     return all.map((v) => String(record(v).url ?? v) + '\n').join('');
   if (fmt === 'text' && all.every((v) => typeof v === 'string')) return all.join('\n') + '\n';
+  if (fmt === 'table' && pages.length === 1) {
+    const summary = humanSummary(data, kind, color);
+    if (summary !== null) return summary;
+  }
   const human = all.map((v) => {
     const obj = record(v);
     if (obj.inGraph === false || obj.in_graph === false)
@@ -144,7 +272,7 @@ export function render(ctx: Context, pages: Reply[], kind = '') {
     }
     return v;
   });
-  if (!human.length) return clean(first.raw) + '\n';
+  if (!human.length) return withNewline(clean(first.raw));
   return table(human, false, color);
 }
 export interface OutputOptions {
@@ -159,7 +287,19 @@ export async function emit(client: Client, pages: Reply[], opts: OutputOptions =
   const data = record(first.data);
   const id = first.headers.get('x-request-id');
   const detail = id ? ' (request ' + id + ')' : '';
-  const blocked = data.blocked != null && data.blocked !== false;
+  const rawBlocked = data.blocked != null && data.blocked !== false;
+  const partialTech =
+    opts.kind === 'tech' && Array.isArray(data.technologies) && data.technologies.length > 0;
+  const blocked = rawBlocked && !partialTech;
+  if (rawBlocked && partialTech) {
+    const vendor = record(data.blocked).vendor;
+    client.log(
+      'Homepage blocked/challenged' +
+        (vendor ? ' (' + vendor + ')' : '') +
+        '; technologies detected from DNS/TLS',
+      true,
+    );
+  }
   if (data.incompleteReason) client.log('Incomplete: ' + field(data.incompleteReason));
   if (data.broken === null) client.log('Link check inconclusive (broken: null)');
   if (opts.screenshotOut && !blocked) {
@@ -219,7 +359,8 @@ export async function emitPages(client: Client, source: AsyncIterable<Reply>, op
       multiple = false;
     for await (const page of source) {
       if (opts.outDir) index = await saveItems(page, opts.outDir, index);
-      const text = render(ctx, [page], opts.kind).replace(/ls_[A-Za-z0-9_-]{43}/g, clean);
+      const raw = json ? page.raw : render(ctx, [page], opts.kind);
+      const text = raw.replace(/ls_[A-Za-z0-9_-]{43}/g, clean);
       if (!json) yield Buffer.from(text);
       else {
         if (pending !== undefined) {
@@ -229,7 +370,8 @@ export async function emitPages(client: Client, source: AsyncIterable<Reply>, op
         pending = text;
       }
     }
-    if (pending !== undefined) yield Buffer.from(pending + (multiple ? ']\n' : ''));
+    if (pending !== undefined)
+      yield Buffer.from(pending + (multiple ? ']\n' : pending.endsWith('\n') ? '' : '\n'));
   }
   if (ctx.output) await atomic(ctx.output, chunks());
   else for await (const chunk of chunks()) await write(undefined, chunk.toString());

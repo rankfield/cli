@@ -93,7 +93,7 @@ test('headers and notice stay on stderr, raw JSON stays byte-exact', async (t) =
     },
   }));
   const r = await run([...args, '-v']);
-  assert.equal(r.out, raw);
+  assert.equal(r.out, raw + '\n');
   for (const term of [
     '4 credits remaining',
     '0 credits charged',
@@ -107,6 +107,17 @@ test('headers and notice stay on stderr, raw JSON stays byte-exact', async (t) =
   ])
     assert.ok(r.err.includes(term), term);
   assert.equal((await run([...args, '-q'])).err, '');
+});
+test('empty x-rankfield-credits-remaining header does not trigger false low-balance warning', async (t) => {
+  const { run } = await mock(t, () => ({
+    data: { domain: 'example.com', siteStrength: 90 },
+    headers: { 'x-rankfield-credits-remaining': '' },
+  }));
+  const r = await run(args);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.err, '');
+  const c = await run(['credits', '--json']);
+  assert.equal(c.code, 1);
 });
 test('blocked and origin statuses preserve the answer', async (t) => {
   const { run } = await mock(t, (_, i) => ({

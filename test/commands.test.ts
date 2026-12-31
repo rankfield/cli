@@ -196,7 +196,7 @@ test('screenshot, raw JSON, Markdown and map pipes', async (t) => {
     data: { content: { markdown: '# Example' }, screenshot: { data }, urls: [{ url: 'https://x' }] },
   }));
   const args = ['scrape', 'https://x', '--screenshot', 'viewport', '--screenshot-out', 'image.webp'];
-  assert.equal((await run(args)).out, '# Example');
+  assert.equal((await run(args)).out, '# Example\n');
   assert.deepEqual(await readFile(join(dir, 'image.webp')), Buffer.from(data, 'base64'));
   assert.equal(JSON.parse((await run([...args, '--json'])).out).screenshot.data, data);
   assert.equal((await run(['map', 'x'])).out, 'https://x\n');
@@ -238,4 +238,99 @@ test('credits distinguish legacy calls from billing credits', async (t) => {
   }));
   const r = await run(['credits', '--json']);
   assert.equal(JSON.parse(r.out).callsRemaining, 7);
+});
+test('tech with DNS/TLS detections succeeds even when homepage is challenged; empty blocked exits 6', async (t) => {
+  const { run } = await mock(t, (_, i) => ({
+    data:
+      i === 0
+        ? {
+            domain: 'g2.com',
+            liveHttpStatus: 'challenged',
+            blocked: { vendor: 'cloudflare', challenged: true },
+            technologies: [{ id: 'cloudflare', name: 'Cloudflare', categories: ['cdn'], version: null, sure: true, tiers: ['LIVE_DNS'] }],
+          }
+        : {
+            domain: 'blocked.example',
+            liveHttpStatus: 'challenged',
+            blocked: { vendor: 'cloudflare', challenged: true },
+            technologies: [],
+          },
+  }));
+  const ok = await run(['tech', 'g2.com', '--json']);
+  assert.equal(ok.code, 0, ok.err);
+  assert.match(ok.err, /DNS\/TLS/);
+  assert.equal(JSON.parse(ok.out).technologies.length, 1);
+  const fail = await run(['tech', 'blocked.example', '--json']);
+  assert.equal(fail.code, 6);
+});
+test('backlinks pages and history reject unsupported --limit locally; sites-using tools shows --include-unsure', async (t) => {
+  const { run, calls } = await mock(t);
+  assert.equal((await run(['backlinks', 'pages', 'example.com', '--limit', '5'])).code, 2);
+  assert.equal((await run(['backlinks', 'history', 'example.com', '--limit', '5'])).code, 2);
+  assert.equal(calls.length, 0);
+  const help = await run(['sites-using', 'tools', '--help']);
+  assert.equal(help.code, 0);
+  assert.match(help.out, /--include-unsure/);
+});
+test('human table mode renders crisp summaries for backlinks summary, brand, tech, and bot-view', async (t) => {
+  const { run } = await mock(t, (_, i) => ({
+    data: [
+      {
+        target: 'tryanalyze.ai',
+        site_strength: 43,
+        backlinks: 974,
+        referring_domains: 330,
+        referring_domains_dofollow: 220,
+        referring_domains_nofollow: 110,
+        anchors: 622,
+        history: [{ date: '2026-05-21', referring_domains: 13 }],
+        top_referring_domains: [{ domain: 'dageno.ai', backlinks: 59 }],
+        top_anchors: [{ anchor: 'Analyze AI', backlinks: 37 }],
+      },
+      {
+        domain: 'stripe.com',
+        colors: {},
+        fonts: [{ family: 'sohne-var' }],
+        profile: {
+          name: { value: 'Stripe' },
+          description: { value: 'Payments' },
+          palette: [{ hex: '#635bff', role: 'primary' }],
+          logos: [{ type: 'logo', url: 'data:image/svg+xml,' + 'A'.repeat(400) }],
+          social: [{ network: 'x', url: 'https://x.com/stripe' }],
+        },
+      },
+      {
+        domain: 'stripe.com',
+        liveHttpStatus: 'ok',
+        technologies: [{ name: 'Amazon Route 53', categories: ['dns-provider'], version: null, sure: true, tiers: ['LIVE_DNS'], evidence: [{ giant: true }] }],
+      },
+      {
+        url: 'https://example.org/',
+        robotsTxt: {},
+        summary: { robotsTxt: 'missing', allowed: 2, blocked: 0 },
+        companies: [{ company: 'OpenAI', agents: [{ token: 'GPTBot', purpose: 'aiTraining', allowed: true, page: { rule: 'default' } }] }],
+      },
+    ][i],
+  }));
+  const bl = await run(['backlinks', 'summary', 'tryanalyze.ai', '--format', 'table']);
+  assert.equal(bl.code, 0);
+  assert.match(bl.out, /Site Strength 43/);
+  assert.match(bl.out, /Backlinks 974/);
+  assert.match(bl.out, /dageno\.ai/);
+
+  const br = await run(['brand', 'stripe.com', '--format', 'table']);
+  assert.equal(br.code, 0);
+  assert.match(br.out, /Stripe/);
+  assert.match(br.out, /\[inline SVG\]/);
+  assert.ok(!br.out.includes('A'.repeat(50)));
+
+  const te = await run(['tech', 'stripe.com', '--format', 'table']);
+  assert.equal(te.code, 0);
+  assert.match(te.out, /Amazon Route 53/);
+  assert.ok(!te.out.includes('giant'));
+
+  const bv = await run(['bot-view', 'https://example.org', '--format', 'table']);
+  assert.equal(bv.code, 0);
+  assert.match(bv.out, /GPTBot/);
+  assert.match(bv.out, /allowed=2/);
 });

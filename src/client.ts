@@ -87,7 +87,8 @@ export class Client {
           .trim(),
       );
     }
-    if (left !== null && Number(left) < 50) this.log('Low balance: ' + left + ' credits remaining', true);
+    if (left !== null && /^\d+$/.test(left.trim()) && Number(left.trim()) < 50)
+      this.log('Low balance: ' + left.trim() + ' credits remaining', true);
     if (charged === '0') this.log('0 credits charged', true);
   }
   async send(spec: RequestSpec): Promise<Reply> {

@@ -44,7 +44,8 @@ async function verify(client: Client) {
   const keyless = record(record(response.data).keyless);
   if (client.ctx.key && (keyless.remaining != null || !response.data || typeof response.data !== 'object'))
     throw new RankfieldError('The server did not confirm authenticated access.', 3);
-  const left = response.headers.get('x-rankfield-credits-remaining');
+  const rawLeft = response.headers.get('x-rankfield-credits-remaining')?.trim();
+  const left = rawLeft ? rawLeft : null;
   if (left == null && keyless.remaining != null && /calls an hour/.test(String(keyless.note)))
     return { callsRemaining: keyless.remaining, resetsIn: keyless.resetsIn, note: keyless.note };
   return left == null && keyless.remaining == null ? {} : { creditsRemaining: left ?? keyless.remaining };

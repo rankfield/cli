@@ -15,10 +15,15 @@ export function media(root: Command) {
       news = group === 'news';
     for (const op of ops.split(' ')) {
       const path = '/v1/' + group + '/' + op;
+      const pending =
+        (news && ['journalists', 'journalist', 'match'].includes(op)) ||
+        (nl && ['mentions', 'match'].includes(op)) ||
+        (!news && !nl && op === 'match');
+      const tag = pending ? ' [rollout pending]' : '';
       if (op === 'match' && !nl) {
         const cmd = parent
           .command('match')
-          .description('Match an article to ' + group)
+          .description('Match an article to ' + group + tag)
           .requiredOption('--title <title>')
           .requiredOption('--text <text|@file>');
         route(cmd, 'POST', path, 'unlisted', async (_, f) => {
@@ -35,7 +40,7 @@ export function media(root: Command) {
       }
       if (['show', 'person', 'journalist'].includes(op)) {
         get(
-          param(parent.command(op + ' <id>').description('Get a ' + op)),
+          param(parent.command(op + ' <id>').description('Get a ' + op + tag)),
           path + '/{id}',
           news ? 'unlisted' : '1',
         );
@@ -53,7 +58,7 @@ export function media(root: Command) {
       const cmd = param(
         parent
           .command(op + (key ? ' <' + (key === 'q' ? 'query' : key) + '>' : ''))
-          .description(op + ' in ' + group),
+          .description(op + ' in ' + group + tag),
       );
       if (!['profile', 'contacts', 'lookup'].includes(op)) pageOptions(cmd);
       if (op === 'lookup')
